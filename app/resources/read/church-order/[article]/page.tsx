@@ -57,7 +57,6 @@ export default async function ChurchOrderArticlePage({ params }: { params: Promi
     <PageContent>
       <ConfessionShell>
         <div className="confession-lines">{paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
-        {item && <p className="confession-intro" style={{ fontSize: 14 }}>원본 PDF {item.page}쪽</p>}
         <ItemNavigation previous={info.previous} next={info.next} list={base} previousLabel={info.previousLabel ?? ""} nextLabel={info.nextLabel ?? ""} />
       </ConfessionShell>
     </PageContent>
