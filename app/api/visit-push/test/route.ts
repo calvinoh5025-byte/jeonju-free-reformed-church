@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!found.ok) throw new Error(`lookup failed ${found.status}`);
     const sub = ((await found.json()) as PushSub[])[0];
     if (!sub) return json({ error: "먼저 알림을 신청해 주세요." }, 404);
-    const result = await sendPush(sub, { title: "자유개혁교회 심방 일정", body: "알림이 잘 설정되었습니다. 심방 일정이 있으면 전날 저녁과 당일 아침에 알려 드립니다.", url: "/visits", tag: "visit-test" });
+    const result = await sendPush(sub, { title: "자유개혁교회 교회 일정", body: "알림이 잘 설정되었습니다. 심방 일정이 있으면 전날 저녁과 당일 아침에 알려 드립니다.", url: "/visits", tag: "visit-test" });
     return result.ok ? json({ ok: true }) : json({ error: "알림을 보내지 못했습니다. 알림을 껐다가 다시 켜 보세요." }, 502);
   } catch (error) {
     console.error("[visit-push] test failed", error instanceof Error ? error.message : error);
