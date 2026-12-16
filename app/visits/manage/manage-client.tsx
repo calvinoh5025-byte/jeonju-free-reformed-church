@@ -216,7 +216,7 @@ function TargetPicker({ roster, members, rounds, importMembers, importAll, max =
 
   return (
     <div className={styles.field}>
-      <span className={styles.fieldLabel}>심방 대상자 <small>(비공개 · 여러 명 고르기)</small></span>
+      <span className={styles.fieldLabel}>심방 대상자 <small>(이름은 교회 일정 달력에 누구나 볼 수 있게 나옵니다 · 여러 명 고르기)</small></span>
       {value.length > 0 && (() => {
         const chips = <ul className={styles.chips}>{value.map(id => { const t = byId.get(id); const mates = t?.family ? roster.filter(x => x.active && x.family === t.family && !value.includes(x.id)) : []; return <li key={id}>{t?.name ?? `#${id}`}{mates.length > 0 && <button type="button" className={styles.fam} onClick={() => onChange([...value, ...mates.map(x => x.id)].slice(0, max))}>+가족 {mates.length}명</button>}<button type="button" aria-label={`${t?.name ?? "이 분"} 빼기`} onClick={() => onChange(value.filter(item => item !== id))}>×</button></li>; })}</ul>;
         return value.length > 12 ? <details className={styles.grp} open><summary>고른 분 <small>{value.length}명 · ×를 누르면 뺍니다</small></summary><div className={styles.inner}>{chips}</div></details> : chips;
