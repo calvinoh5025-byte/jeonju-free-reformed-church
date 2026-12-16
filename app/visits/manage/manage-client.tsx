@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./manage.module.css";
+import { ChurchEventsTab } from "./church-events-tab";
 
 type User = { name: string; role: "admin" | "staff" };
 type Edit = { name: string; action: string; at: string };
@@ -11,7 +12,7 @@ type Target = { id: number; name: string; note: string | null; tags: string[]; f
 type Round = { id: number; title: string; starts_on: string; ends_on: string; event_date: string | null };
 type Member = { round_id: number; target_id: number; manual_done: boolean; manual_done_at: string | null };
 const splitTags = (text: string) => text.split(/[,\n]/).map(item => item.trim()).filter(Boolean);
-type Tab = "visits" | "progress" | "roster" | "members" | "admin";
+type Tab = "visits" | "church" | "progress" | "roster" | "members" | "admin";
 
 const kindLabel = { elder: "장로 심방", deacon: "집사 심방", special: "특별 심방" } as const;
 const statusLabel = { scheduled: "예정", done: "완료", cancelled: "취소" } as const;
@@ -112,7 +113,7 @@ function Panel({ user, onLogout }: { user: User; onLogout: () => void }) {
   const loadRounds = useCallback(async () => { try { const d = await call("/api/visit-rounds", "GET"); setRounds(d.rounds as Round[]); } catch (e) { setError(errText(e, "심방 시기를 불러오지 못했습니다.")); } }, []);
   useEffect(() => { loadRoster(); loadMembers(); loadRounds(); }, [loadRoster, loadMembers, loadRounds]);
 
-  const tabs: Array<[Tab, string]> = [["visits", "일정"], ["progress", "심방 현황"], ["roster", "심방 대상자"], ["members", "교우명단"]];
+  const tabs: Array<[Tab, string]> = [["visits", "심방 일정"], ["church", "교회 일정"], ["progress", "심방 현황"], ["roster", "심방 대상자"], ["members", "교우명단"]];
   if (user.role === "admin") tabs.push(["admin", "관리"]);
 
   return (
@@ -121,6 +122,7 @@ function Panel({ user, onLogout }: { user: User; onLogout: () => void }) {
       <div className={styles.tabs} role="tablist">{tabs.map(([key, label]) => <button key={key} role="tab" aria-selected={tab === key} className={tab === key ? styles.tabOn : ""} onClick={() => setTab(key)}>{label}</button>)}</div>
       {error && <p className={styles.error} role="alert">{error}</p>}
       {tab === "visits" && <VisitsTab roster={roster} members={members} rounds={rounds} importMembers={importMembers} importAll={importAllMembers} />}
+      {tab === "church" && <ChurchEventsTab />}
       {tab === "progress" && <ProgressTab roster={roster} members={members} importMembers={importMembers} importAll={importAllMembers} rounds={rounds} reloadRounds={loadRounds} />}
       {tab === "roster" && <><ImportFromMembers members={members} onDone={loadRoster} /><RosterTab roster={roster} reload={loadRoster} api="/api/visit-targets" label="심방 대상자 명단" /></>}
       {tab === "members" && <RosterTab roster={members} reload={loadMembers} api="/api/visit-members" label="전체 교우명단" targetNames={new Set(roster.map(t => t.name))} onMakeTarget={async m => { const id = await importMember(m); if (id) await loadMembers(); }} />}
