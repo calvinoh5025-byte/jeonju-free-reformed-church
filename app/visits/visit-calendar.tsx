@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "./visit-calendar.module.css";
 
-type Slot = { id: string; starts_at: string; kind: "elder" | "deacon" | "special"; pastor: boolean; done: boolean };
+type Slot = { id: string; starts_at: string; kind: "elder" | "deacon" | "special"; pastor: boolean; done: boolean; names?: string[] };
 type ChurchEvent = { id: string; date: string; time: string; title: string; place: string; detail: string };
 type Filter = Slot["kind"] | "church";
 const kindLabel = { elder: "장로 심방", deacon: "집사 심방", special: "특별 심방" } as const;
@@ -108,6 +108,7 @@ export function VisitCalendar() {
       </div>)}
       {visitsOn(selected).map(s => <div className={`${styles.item} ${s.kind === "deacon" ? styles.deacon : s.kind === "special" ? styles.special : styles.elder}`} key={s.id}>
         <strong>{kindLabel[s.kind]}</strong>
+        {!!s.names?.length && <span>심방 대상: {s.names.join(", ")}</span>}
         <span>시간: {kstTime.format(new Date(s.starts_at))}</span>
         {s.pastor && <span>목사 동행</span>}
         <span>{s.done ? "심방 완료" : "심방 예정"}</span>
