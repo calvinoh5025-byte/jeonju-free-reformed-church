@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import styles from "./push-notify.module.css";
 
-type Kind = "elder" | "deacon" | "special";
+type Kind = "elder" | "deacon" | "special" | "church";
 type State = "loading" | "unsupported" | "ios-install" | "denied" | "off" | "on";
 type Mode = "kinds" | "family";
 type Family = { id: number; name: string };
@@ -79,6 +79,7 @@ export function PushNotify() {
       if (!sub) { setState("off"); return; }
       await post("/api/visit-push/subscribe", { subscription: sub.toJSON(), kinds: nextKinds, target_ids: nextIds });
       savedNow(nextKinds, nextIds);
+      setKinds(nextKinds);
       setMsg("저장했습니다.");
     } catch (e) { setMsg(e instanceof Error ? e.message : "저장하지 못했습니다."); }
     finally { setBusy(false); }
@@ -87,8 +88,8 @@ export function PushNotify() {
   const toggleKind = (kind: Kind) => {
     const next = kinds.includes(kind) ? kinds.filter(k => k !== kind) : [...kinds, kind];
     if (!next.length) return;
-    setKinds(next);
     if (state === "on") void saveNow(next, ids);
+    else setKinds(next);
   };
   const toggleFamily = (id: number) => {
     const has = picked.includes(id);
@@ -153,14 +154,15 @@ export function PushNotify() {
 
   const query = search.trim();
   const shown = families.filter(f => !query || f.name.includes(query));
-  const summary = mode === "family"
+  const visitSummary = mode === "family"
     ? `내 심방: ${picked.map(id => families.find(f => f.id === id)?.name).filter(Boolean).join(", ") || "선택한 이름"}`
-    : kinds.map(k => KINDS.find(([key]) => key === k)?.[1]).join(", ");
+    : KINDS.filter(([key]) => kinds.includes(key)).map(([, label]) => label).join(", ");
+  const summary = [visitSummary, kinds.includes("church") ? "일반 교회 일정" : ""].filter(Boolean).join(", ");
 
   return (
     <section className={styles.box} aria-label="교회 일정 알림">
       <h2>교회 일정 알림</h2>
-      <p className={styles.lead}>전날 저녁 6시와 당일 아침 7시에 심방 일정을 폰으로 알려 드립니다. 일정이 취소되거나 시간이 바뀌면 바로 알려 드립니다.</p>
+      <p className={styles.lead}>고른 일정을 전날 저녁 6시와 당일 아침 7시에 휴대폰으로 알려 드립니다. 심방이 취소되거나 시간이 바뀌면 정정 알림도 받습니다.</p>
       {state === "loading" && <p className={styles.help}>확인하는 중입니다…</p>}
       {state === "unsupported" && <p className={styles.help}>이 브라우저에서는 알림을 지원하지 않습니다. 안드로이드는 크롬이나 삼성 인터넷, 컴퓨터는 크롬·엣지·사파리를 이용해 주세요. 카카오톡 안에서 열었다면 "다른 브라우저로 열기"를 눌러 주세요.</p>}
       {state === "ios-install" && <p className={styles.help}><b>아이폰은 먼저 앱처럼 설치해야 알림을 받을 수 있습니다.</b> 사파리 아래의 공유 버튼(□↑)을 누르고 <b>"홈 화면에 추가"</b>를 누른 뒤, 홈 화면에 생긴 자유개혁교회 아이콘으로 열어서 이 페이지에 다시 오세요. (아이폰 iOS 16.4 이상)</p>}
@@ -173,19 +175,23 @@ export function PushNotify() {
       )}
       {(state === "off" || state === "on") && (
         <>
-          <fieldset className={styles.kinds}>
-            <legend>어떤 알림을 받을까요?</legend>
+          <fieldset className={styles.kinds} disabled={busy}>
+            <legend>일반 교회 일정</legend>
+            <label><input type="checkbox" checked={kinds.includes("church")} onChange={() => toggleKind("church")} /> 일반 교회 일정 알림 받기</label>
+          </fieldset>
+          <fieldset className={styles.kinds} disabled={busy}>
+            <legend>심방 알림 방식</legend>
             <label><input type="radio" name="push-mode" checked={mode === "kinds"} onChange={() => changeMode("kinds")} /> 심방 종류별로 받기</label>
             <label><input type="radio" name="push-mode" checked={mode === "family"} onChange={() => changeMode("family")} /> 내 심방만 받기</label>
           </fieldset>
           {mode === "kinds" && (
-            <fieldset className={styles.kinds}>
+            <fieldset className={styles.kinds} disabled={busy}>
               <legend>받고 싶은 심방</legend>
               {KINDS.map(([key, label]) => <label key={key}><input type="checkbox" checked={kinds.includes(key)} onChange={() => toggleKind(key)} /> {label}</label>)}
             </fieldset>
           )}
           {mode === "family" && (
-            <fieldset className={styles.kinds}>
+            <fieldset className={styles.kinds} disabled={busy}>
               <legend>내 이름을 골라 주세요 (최대 {MAX_FAMILIES})</legend>
               {families.length === 0 ? <p className={styles.help}>아직 선택할 수 있는 성찬 심방 대상자가 없습니다. 교회에서 이번 성찬 심방 명단을 만들면 여기에 나타납니다.</p> : (
                 <>
@@ -208,7 +214,7 @@ export function PushNotify() {
         </>
       )}
       {msg && <p className={styles.help} role="status">{msg}</p>}
-      <p className={styles.small}>이 기기의 알림 주소만 저장하며 이름·이메일·전화번호는 받지 않습니다. 알림에는 날짜·시간·심방 종류만 나오고, 이름은 나오지 않습니다.</p>
+      <p className={styles.small}>알림 신청에 이름·이메일·전화번호가 필요하지 않습니다. 일반 교회 일정은 달력에 공개된 제목과 시간을 표시합니다. 심방 알림에는 대상자 이름을 표시하지 않습니다.</p>
     </section>
   );
 }

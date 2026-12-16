@@ -1,5 +1,5 @@
 import { freeBoardServiceRest } from "../../../../../lib/free-board-moderation";
-import { addDays, dayEndIso, dayStartIso, kstDateKey, kstHourNow, sendDayReminders, type VisitLite } from "../../../../../lib/visit-push";
+import { addDays, CHURCH_REMINDER_PREFIX, dayEndIso, dayStartIso, kstDateKey, kstHourNow, sendChurchReminders, sendDayReminders, type VisitLite } from "../../../../../lib/visit-push";
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -22,11 +22,16 @@ export async function GET(request: Request, context: { params: Promise<{ kind: s
     if (!response.ok) throw new Error(`visits status ${response.status}`);
     const visits = await response.json() as VisitLite[];
     const result = visits.length ? await sendDayReminders(kind, visits, day) : { subscribers: 0, sent: 0, failed: 0 };
+    const church = await sendChurchReminders(kind, day).catch((error: unknown) => {
+      console.error("[cron church-push] failed", error instanceof Error ? error.message : error);
+      return null;
+    });
     // 오래된 기록 정리(보낸 기록 90일, 요청 기록 2일)
     await freeBoardServiceRest(`frck_visit_push_deliveries?created_at=lt.${encodeURIComponent(new Date(Date.now() - 90 * 86400000).toISOString())}`, { method: "DELETE" }).catch(() => null);
     await freeBoardServiceRest(`frck_visit_push_requests?created_at=lt.${encodeURIComponent(new Date(Date.now() - 2 * 86400000).toISOString())}`, { method: "DELETE" }).catch(() => null);
-    console.log(`[cron visit-push] kind=${kind} day=${day} visits=${visits.length} ${JSON.stringify(result)}`);
-    return json({ ok: true, kind, day, visits: visits.length, ...result });
+    await freeBoardServiceRest(`frck_visit_settings?key=like.${CHURCH_REMINDER_PREFIX}*&updated_at=lt.${encodeURIComponent(new Date(Date.now() - 90 * 86400000).toISOString())}`, { method: "DELETE" }).catch(() => null);
+    console.log(`[cron visit-push] kind=${kind} day=${day} visits=${visits.length} ${JSON.stringify({ ...result, church })}`);
+    return json({ ok: church !== null, kind, day, visits: visits.length, ...result, church }, church === null ? 503 : 200);
   } catch (error) {
     console.error("[cron visit-push] failed", error instanceof Error ? error.message : error);
     return json({ error: "알림을 보내지 못했습니다." }, 503);

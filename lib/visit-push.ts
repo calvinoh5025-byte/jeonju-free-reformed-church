@@ -1,11 +1,14 @@
 import webpush from "web-push";
 import { freeBoardServiceRest } from "./free-board-moderation";
+import { listChurchEvents } from "./church-events";
 
 // 심방 일정 푸시 알림.
 // - 알림을 받기로 한 기기(브라우저)의 알림 주소만 저장합니다. 이름·이메일·전화번호는 저장하지 않습니다.
 // - 알림에는 날짜·시간·심방 종류만 담습니다. 가정 이름, 대상자, 메모는 절대 넣지 않습니다.
 export type PushKind = "elder" | "deacon" | "special";
 export const ALL_KINDS: PushKind[] = ["elder", "deacon", "special"];
+export const CHURCH_EVENT_KIND = "church";
+export const CHURCH_REMINDER_PREFIX = "church-push-sent:";
 export const kindLabel: Record<PushKind, string> = { elder: "장로 심방", deacon: "집사 심방", special: "특별 심방" };
 
 export type PushSub = { id: number; endpoint: string; p256dh: string; auth: string; kinds: string[] | null; target_ids?: number[] | null; failures: number };
@@ -127,9 +130,9 @@ export function validEndpoint(value: unknown) {
 
 const b64url = /^[A-Za-z0-9_-]+={0,2}$/;
 export const validKey = (value: unknown, min: number, max: number) => typeof value === "string" && value.length >= min && value.length <= max && b64url.test(value);
-export function cleanKinds(value: unknown): PushKind[] {
+export function cleanKinds(value: unknown): string[] {
   if (!Array.isArray(value)) return [...ALL_KINDS];
-  const out = ALL_KINDS.filter(k => value.includes(k));
+  const out = [...ALL_KINDS, CHURCH_EVENT_KIND].filter(k => value.includes(k));
   return out.length ? out : [...ALL_KINDS];
 }
 
@@ -157,6 +160,32 @@ const wants = (sub: PushSub, v: VisitLite) => isPersonal(sub)
   : (sub.kinds && sub.kinds.length ? sub.kinds : ALL_KINDS).includes(v.kind);
 const labelFor = (sub: PushSub, v: { starts_at: string; kind: PushKind; pastor?: boolean }) =>
   isPersonal(sub) ? visitLabel(v).replace(kindLabel[v.kind], `내 ${kindLabel[v.kind]}`) : visitLabel(v);
+
+export async function sendChurchReminders(reminder: "eve" | "morning", day: string) {
+  const subs = (await listSubscriptions()).filter(sub => sub.kinds?.includes(CHURCH_EVENT_KIND));
+  if (!subs.length) return { sent: 0, failed: 0 };
+  const events = (await listChurchEvents()).filter(event => event.date === day);
+  if (!events.length) return { sent: 0, failed: 0 };
+
+  // 한 날짜의 같은 알림은 설정 테이블의 고유 키로 한 번만 발송합니다.
+  const tag = `church-${reminder}-${day}`;
+  const claimed = await freeBoardServiceRest("frck_visit_settings?on_conflict=key&select=key", {
+    method: "POST",
+    headers: { "content-type": "application/json", Prefer: "resolution=ignore-duplicates,return=representation" },
+    body: JSON.stringify({ key: `${CHURCH_REMINDER_PREFIX}${tag}`, value: day }),
+  });
+  if (!claimed.ok) throw new Error(`church reminder claim failed ${claimed.status}`);
+  if (!(await claimed.json() as unknown[]).length) return { sent: 0, failed: 0 };
+
+  const shown = events.slice(0, 3).map(event => event.time ? `${event.time} ${event.title}` : event.title).join(" / ");
+  const payload = {
+    title: reminder === "eve" ? "내일 교회 일정" : "오늘 교회 일정",
+    body: shown + (events.length > 3 ? ` 외 ${events.length - 3}건` : ""),
+    url: "/visits",
+    tag,
+  };
+  return sendAll(subs.map(sub => ({ sub, payload })));
+}
 
 // 하루치 심방 알림(전날 저녁 'eve' / 당일 아침 'morning')을 구독한 기기별로 한 번씩 보냅니다.
 export async function sendDayReminders(reminder: "eve" | "morning", visits: VisitLite[], day: string) {
