@@ -158,8 +158,8 @@ export function PushNotify() {
     : kinds.map(k => KINDS.find(([key]) => key === k)?.[1]).join(", ");
 
   return (
-    <section className={styles.box} aria-label="심방 일정 알림">
-      <h2>심방 일정 알림</h2>
+    <section className={styles.box} aria-label="교회 일정 알림">
+      <h2>교회 일정 알림</h2>
       <p className={styles.lead}>전날 저녁 6시와 당일 아침 7시에 심방 일정을 폰으로 알려 드립니다. 일정이 취소되거나 시간이 바뀌면 바로 알려 드립니다.</p>
       {state === "loading" && <p className={styles.help}>확인하는 중입니다…</p>}
       {state === "unsupported" && <p className={styles.help}>이 브라우저에서는 알림을 지원하지 않습니다. 안드로이드는 크롬이나 삼성 인터넷, 컴퓨터는 크롬·엣지·사파리를 이용해 주세요. 카카오톡 안에서 열었다면 "다른 브라우저로 열기"를 눌러 주세요.</p>}

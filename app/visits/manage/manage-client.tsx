@@ -77,7 +77,7 @@ export function ManageClient() {
         <label className={styles.check}><input name="remember" type="checkbox" defaultChecked /> 로그인 유지 <small>(이 기기에서 90일. 공용 기기라면 체크를 풀어 주세요)</small></label>
         {error && <p className={styles.error} role="alert">{error}</p>}
         <button className={styles.primary} type="submit">로그인</button>
-        <p className={styles.help}><Link href="/visits">← 심방 일정 달력으로</Link></p>
+        <p className={styles.help}><Link href="/visits">← 교회 일정 달력으로</Link></p>
       </form>
     </section>
   );
